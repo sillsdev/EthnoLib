@@ -68,20 +68,23 @@ cannot leak a slow query into someone's first paint, and needs no key in the
 markup — but it also means **the site is only as fresh as the last bake**, and
 the footer says so, alongside the branch and commit it came from.
 
-The importers, not the code, are what change the numbers, so
-[the workflow](../../.github/workflows/supporting-data-dashboard.yml) offers
-`workflow_dispatch` for a rebuild without a commit. Once this lands on the default
-branch a nightly `schedule:` would do the same automatically; a `schedule:` on a
-side branch never fires, so there isn't one yet.
+The importers, not the code, are what change the numbers, so a bake and a deploy
+are one command, run by hand: `npm run deploy` in `app/`.
 
 ## Publishing
 
-`.github/workflows/supporting-data-dashboard.yml` bakes the data, builds the app,
-and deploys `app/dist` to GitHub Pages. **While this is experimental, any branch
-that pushes a change under `supporting-data/dashboard/` publishes**, and Pages
-serves one site per repository, so the newest push wins. The footer is the only
-way to tell whose push you are looking at. Narrow the trigger when this reaches
-the default branch.
+The site is on Vercel, in John Hatton's personal account, at
+<https://ethnolib-supporting-data-dashboard.vercel.app/>. `npm run deploy` in
+`app/` bakes the data, builds the app, and uploads `app/dist` to production. No
+push publishes anything, and no CI job publishes anything.
+
+The bake runs on this machine, not on Vercel, because `export-data.mjs` sits
+above `app/` and the upload carries only `app/`. `vercel build` runs the bake
+here, where the whole repository is present, and `vercel deploy --prebuilt` sends
+the result.
+
+The footer names the branch, the commit, and the bake time, which is how a reader
+tells what a page is made of.
 
 The bake reads two things that are not the database, both for the overlap diagram
 and both catalogues rather than content: BloomLibrary's public language table (the

@@ -120,8 +120,9 @@ endorsement submissions exist in the same module, awaiting UI.
   [`docs/bundle-projection.md`](docs/bundle-projection.md) for the loop rule it
   must obey.
 - **Dashboard** (`dashboard/`, see its README): a static site, generated at
-  build time and published to GitHub Pages, showing how many writing systems have
-  each kind of claim out of the langtags denominator, broken down by script. A
+  build time and deployed by hand to Vercel at
+  <https://ethnolib-supporting-data-dashboard.vercel.app/>, showing how many
+  writing systems have each kind of claim out of the langtags denominator, broken down by script. A
   Sources tab describes every source the project reads: what each one answers, how
   it is read, whether it is approved, and what it has actually filed. That tab
   closes by drawing the same denominator against the three places an alphabet

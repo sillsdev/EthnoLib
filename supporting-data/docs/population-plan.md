@@ -50,6 +50,13 @@ space-separated `characters` shape, file an alphabet claim with evidence
 get one from langtags (stage 1's lookup); entries that still can't be
 script-qualified are skipped and counted.
 
+The fonts component is not on the `supporting-data` branch, so "already ships"
+is not true of a checkout of this branch: the importer exits with "Could not
+find font-core's bundled snapshots" unless it is pointed at a checkout that has
+it, `--font-core D:/CharacterVariants/components/fonts/common/font-core` on the
+machine this was run from. The same flag applies to every importer that reads a
+bundled snapshot.
+
 Seven entries were skipped for a different reason until
 [`supabase/migrations/20260819104500_hash_identity_indexes.sql`](../../supabase/migrations/20260819104500_hash_identity_indexes.sql):
 the identity index held the key itself, a btree row tops out at 2704 bytes, and
