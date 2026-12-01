@@ -443,3 +443,88 @@ describe("useFontDownloads", () => {
     return handle;
   }
 });
+
+describe("FontChooserScreen alphabet gate", () => {
+  // The lesson that put this here: with no alphabet, every claim the screen
+  // makes is about somebody else's language, and people read it as an answer
+  // anyway. So the fonts are not shown until there is an alphabet to judge them
+  // against.
+  const gateProps = {
+    ...bareProps,
+    languageTag: "bec",
+    languageName: "Iceve",
+    // Nothing may go out to the network in these tests; the passage lookup is
+    // the only thing that would, and there is none for this tag.
+    sampleTextProvider: { getSampleText: () => Promise.resolve(undefined) },
+  };
+
+  it("asks for the alphabet instead of showing fonts", async () => {
+    await mount(
+      <FontChooserScreen
+        {...gateProps}
+        fonts={[{ family: "Charis SIL", installed: false }]}
+        onAlphabetChange={() => undefined}
+      />
+    );
+
+    expect(container.textContent).toContain("What letters does Iceve use?");
+    // Not merely "the gate is somewhere on the page": the fonts must be gone.
+    expect(container.textContent).not.toContain("Charis SIL");
+  });
+
+  it("waits while the host is still looking one up", async () => {
+    // An SLDR lookup in flight looks exactly like "there is no alphabet" from
+    // in here, and asking a question we are about to answer ourselves is worse
+    // than not asking.
+    await mount(
+      <FontChooserScreen
+        {...gateProps}
+        alphabetPending
+        onAlphabetChange={() => undefined}
+      />
+    );
+
+    expect(container.textContent).not.toContain("What letters does");
+  });
+
+  it("stays out of the way of a host that cannot take an answer", async () => {
+    await mount(<FontChooserScreen {...gateProps} />);
+
+    expect(container.textContent).not.toContain("What letters does");
+  });
+
+  it("hands what they typed to the host", async () => {
+    const onAlphabetChange = vi.fn();
+    await mount(
+      <FontChooserScreen {...gateProps} onAlphabetChange={onAlphabetChange} />
+    );
+
+    const field = container.querySelector("textarea") as HTMLTextAreaElement;
+    await act(async () => {
+      typeInto(field, "  a b ɛ ŋ  ");
+    });
+    const submit = [...container.querySelectorAll("button")].find((button) =>
+      button.textContent?.includes("Proceed")
+    ) as HTMLButtonElement;
+    await act(async () => {
+      submit.click();
+    });
+
+    expect(onAlphabetChange).toHaveBeenCalledWith("a b ɛ ŋ");
+  });
+
+  /**
+   * React listens for its own synthetic change, which a plain `value =` does not
+   * produce: the assignment goes through React's own descriptor and the
+   * component never hears about it. Setting through the prototype's setter and
+   * then dispatching is the standard way round that.
+   */
+  function typeInto(field: HTMLTextAreaElement, text: string) {
+    const setter = Object.getOwnPropertyDescriptor(
+      HTMLTextAreaElement.prototype,
+      "value"
+    )?.set;
+    setter?.call(field, text);
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+});

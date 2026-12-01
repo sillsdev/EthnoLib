@@ -11,7 +11,7 @@
  *
  * The anon key is meant to be public: it identifies the project, it does not
  * grant anything. What it can do is decided by the row-level security policies
- * in tools/supabase-tables.sql, which allow INSERT on these two tables and
+ * in tools/supabase-tables.sql, which allow INSERT on these three tables and
  * nothing else — no reading back, no other tables. Anyone who views source can
  * therefore post junk rows, which is the accepted cost of collecting from a
  * static site with no server of our own.
@@ -32,6 +32,25 @@ export const collectionConfigured = !!(SUPABASE_URL && SUPABASE_ANON_KEY);
 
 const LANGUAGE_TRIALS_TABLE = "font_demo_language_trials";
 const FEEDBACK_TABLE = "font_demo_feedback";
+const EVENTS_TABLE = "font_demo_events";
+
+/**
+ * Which app a row came from. Two things now write here — the open demo and the
+ * user-test harness — and the study's numbers mean nothing if a week of casual
+ * demo traffic is counted alongside twelve people doing a task. The test entry
+ * point calls setCollectionSource("usertest") before rendering.
+ */
+type CollectionSource = "demo" | "usertest";
+let source: CollectionSource = "demo";
+
+export function setCollectionSource(next: CollectionSource) {
+  source = next;
+}
+
+/** For langdata.ts, whose rows should say which app wrote them too. */
+export function collectionSource(): CollectionSource {
+  return source;
+}
 
 /**
  * A random id per browser tab, so rows can be grouped into one person's visit
@@ -41,7 +60,9 @@ const FEEDBACK_TABLE = "font_demo_feedback";
  */
 const SESSION_ID_KEY = "fontChooserDemo.sessionId";
 
-function sessionId(): string {
+// Exported for langdata.ts, which writes to a different Supabase project but
+// should group rows by the same visit.
+export function sessionId(): string {
   try {
     const existing = sessionStorage.getItem(SESSION_ID_KEY);
     if (existing) return existing;
@@ -106,13 +127,55 @@ export function reportLanguageTried(
     language_name: languageName ?? null,
     script_code: scriptCode ?? null,
     session_id: sessionId(),
+    source,
   }).catch((error) => {
     console.warn("[demo] could not record language", error);
   });
 }
 
+/**
+ * The steps of the journey, in the order they happen. A session that stops
+ * partway is the interesting one, and it shows up here as rows that were never
+ * written — which is why these are events rather than columns on a session row.
+ */
+export type CollectionEvent =
+  | "session_started"
+  | "language_chosen"
+  | "alphabet_ready"
+  | "searched_more_fonts"
+  | "font_chosen"
+  | "gave_up";
+
+/**
+ * Fire-and-forget like the language ping, and for the same reason: the person
+ * is doing a task, and our measurement must never be something that can
+ * interrupt it or show them an error.
+ */
+export function recordEvent(
+  event: CollectionEvent,
+  detail?: { languageTag?: string; detail?: string }
+) {
+  void insert(EVENTS_TABLE, {
+    session_id: sessionId(),
+    source,
+    event,
+    language_tag: detail?.languageTag || null,
+    detail: detail?.detail || null,
+  }).catch((error) => {
+    console.warn(`[demo] could not record ${event}`, error);
+  });
+}
+
+/** The close-out answer. Undefined means unanswered, which is not "not sure". */
+export type FoundFont = "yes" | "no" | "not_sure";
+
 export interface Feedback {
-  message: string;
+  /** Optional: the two answers below carry the measurement on their own. */
+  message?: string;
+  /** Did they end up with a font that works for their language. */
+  foundFont?: FoundFont;
+  /** How sure they are it's right, 1–5. Only meaningful alongside foundFont. */
+  confidence?: number;
   /** Optional: only for replying, and only if they want a reply. */
   email?: string;
   /** What they were looking at, so a comment about "this font" has a subject. */
@@ -129,10 +192,13 @@ export async function sendFeedback(feedback: Feedback): Promise<void> {
     throw new Error("Feedback collection is not configured for this build.");
   }
   await insert(FEEDBACK_TABLE, {
-    message: feedback.message,
+    message: feedback.message?.trim() || null,
+    found_font: feedback.foundFont ?? null,
+    confidence: feedback.confidence ?? null,
     email: feedback.email?.trim() || null,
     language_tag: feedback.languageTag || null,
     font_family: feedback.fontFamily || null,
     session_id: sessionId(),
+    source,
   });
 }

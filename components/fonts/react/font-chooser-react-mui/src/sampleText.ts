@@ -1,18 +1,22 @@
 /**
  * Which words the sample paragraph shows, and where they came from.
  *
- * Three sources, in order of how much they are worth: what the user typed
- * themselves, real writing in their language fetched from a language data set, and
- * — failing both — nonsense built out of their alphabet. The pane says which of the
- * three it is showing, and for the middle one it names the data set by name,
- * because a font judged on lorem ipsum has not been judged at all and a passage
- * whose origin is unstated cannot be checked.
+ * Two sources: what the user typed themselves, and real writing in their language
+ * fetched from a language data set. The pane names the data set for the second,
+ * because a passage whose origin is unstated cannot be checked.
+ *
+ * There used to be a third, nonsense built out of the alphabet and labelled
+ * "(Lorem Ipsum style)". It is gone. To anyone who cannot read the language — and
+ * to plenty who can — invented words are indistinguishable from a real passage,
+ * so the box quietly asserted we had found writing in their language when we had
+ * not. Showing nothing and saying so is the honest answer, and it turns the box
+ * into the invitation it should always have been: type a sentence of your own.
  *
  * Kept free of React so the precedence and the emptied-box rule can be tested on
  * their own.
  */
 
-export type SampleTextSource = "custom" | "language" | "invented";
+export type SampleTextSource = "custom" | "language";
 
 export interface SampleTextChoice {
   text: string;
@@ -34,15 +38,16 @@ export interface SampleTextInput {
    * several lines.
    */
   languageSample?: { text: string; source: string; sourceUrl?: string };
-  /** Nonsense made out of the alphabet, for when there is nothing real to show. */
-  inventedText?: string;
 }
 
-/** What to show, and what to call it. Nothing at all when there are no words to show. */
+/**
+ * What to show, and what to call it. Undefined when we have no words for this
+ * language — the pane then shows an empty box saying so, rather than filling it
+ * with something we made up.
+ */
 export function chooseSampleText({
   custom,
   languageSample,
-  inventedText,
 }: SampleTextInput): SampleTextChoice | undefined {
   // The user's own text goes through as they typed it, whitespace and all; only
   // whether it is empty is decided for them.
@@ -63,9 +68,6 @@ export function chooseSampleText({
       sourceUrl: languageSample.sourceUrl,
     };
   }
-  if (inventedText && inventedText.trim().length > 0) {
-    return { text: inventedText, source: "invented" };
-  }
   return undefined;
 }
 
@@ -74,7 +76,7 @@ export function chooseSampleText({
  *
  * A box the user has emptied is not an empty sample — it is the user taking their
  * own version back, so the answer is nothing, and the next time the sample is
- * built it comes from the language or the alphabet again.
+ * built it comes from the language again.
  */
 export function editedSampleText(typed: string): string | undefined {
   return typed.trim().length > 0 ? typed : undefined;
@@ -120,7 +122,17 @@ export function sampleTextSourceLabel(choice: SampleTextChoice): string {
       return "(Custom)";
     case "language":
       return `(${choice.sourceName})`;
-    case "invented":
-      return "(Lorem Ipsum style)";
   }
+}
+
+/**
+ * What the empty box says when we found nothing in this language.
+ *
+ * An apology and an invitation, in that order, because the honest reading of an
+ * empty sample box is that we let them down: judging a font without seeing your
+ * own words in it is close to impossible, and we couldn't supply them.
+ */
+export function missingSampleTextPrompt(languageName?: string): string {
+  const language = languageName?.trim() || "this language";
+  return `No sample text for ${language}, sorry. Type a sentence here.`;
 }

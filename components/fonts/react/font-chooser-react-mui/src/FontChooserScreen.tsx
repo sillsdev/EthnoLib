@@ -59,6 +59,7 @@ import {
   type SampleText,
   type SampleTextProvider,
 } from "@ethnolib/font-core";
+import { AlphabetGate, needsAlphabetFirst } from "./AlphabetGate";
 import { FontDetailsPane } from "./FontDetailsPane";
 import { FontList } from "./FontList";
 import { featureSettingsFor } from "./featureSettings";
@@ -87,6 +88,7 @@ export const FontChooserScreen: React.FunctionComponent<
 > = ({
   alphabet = "",
   alphabetPending,
+  onAlphabetChange,
   fonts,
   getLocalFonts,
   getFontData = loadLocalFontDataByFamilyWithName,
@@ -957,6 +959,10 @@ export const FontChooserScreen: React.FunctionComponent<
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [merged, selection, licensesDone]);
 
+  // Ask before showing anything, and only where the host can take the answer.
+  const needsAlphabet =
+    !!onAlphabetChange && needsAlphabetFirst(alphabet, alphabetPending);
+
   const nothingToShow = merged.main.length === 0 && merged.closed.length === 0;
   const canListLocally = isLocalFontAccessSupported() || !!getLocalFonts;
   const offerListing = shouldOfferLocalFontListing({
@@ -971,12 +977,15 @@ export const FontChooserScreen: React.FunctionComponent<
     <Paper
       className={className}
       css={css`
-        width: 840px;
+        /* The gate is one question, and a question in a font-chooser-shaped
+           card reads as the font chooser being oddly empty. It gets a box its
+           own size. */
+        width: ${needsAlphabet ? "560px" : "840px"};
         max-width: 100%;
-        /* Fixed, not just a minimum: a machine with hundreds of fonts would
-           otherwise stretch the card down the page and scroll the whole window,
+        /* Otherwise fixed, not just a minimum: a machine with hundreds of fonts
+           would stretch the card down the page and scroll the whole window,
            when what should scroll is the list inside it. */
-        height: 540px;
+        height: ${needsAlphabet ? "auto" : "540px"};
         max-height: 100vh;
         display: flex;
         overflow: hidden;
@@ -987,7 +996,12 @@ export const FontChooserScreen: React.FunctionComponent<
           already listed by now wherever permission survives from an earlier
           visit — so a busy host hides them only when there are none, and the
           catalog's fonts join the list when it answers. */}
-      {hostBusy && nothingToShow ? (
+      {needsAlphabet ? (
+        <AlphabetGate
+          languageName={languageName}
+          onAlphabetChange={onAlphabetChange!}
+        />
+      ) : hostBusy && nothingToShow ? (
         <ChooserPlaceholder />
       ) : nothingToShow ? (
         <div

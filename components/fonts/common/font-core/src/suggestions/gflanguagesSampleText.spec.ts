@@ -151,16 +151,82 @@ note {
     };
 
     // The tag's own script subtag settles it, whatever the host would have said.
+    // A region in the tag is asked about first, so these name it (see the
+    // fallback test below for what happens when the region file isn't there).
     expect(await ask("sr-Cyrl-RS", () => "Latn")).toBe(
-      `${BASE}/sr_Cyrl.textproto`
+      `${BASE}/sr_Cyrl_RS.textproto`
     );
     // Spelled the way the file names are, however the tag spelled it.
     expect(await ask("TH-thai")).toBe(`${BASE}/th_Thai.textproto`);
     // No script in the tag: the host is asked.
-    expect(await ask("th-TH", () => "Thai")).toBe(`${BASE}/th_Thai.textproto`);
+    expect(await ask("th-TH", () => "Thai")).toBe(`${BASE}/th_Thai_TH.textproto`);
     // Nobody knows: Latin, which is what most script-less tags mean.
-    expect(await ask("qq-XX")).toBe(`${BASE}/qq_Latn.textproto`);
+    expect(await ask("qq-XX")).toBe(`${BASE}/qq_Latn_XX.textproto`);
     expect(await ask("qq", () => undefined)).toBe(`${BASE}/qq_Latn.textproto`);
+  });
+
+  it("asks for the files the whole tag names, most specific first", async () => {
+    const { impl, urls } = gflanguagesFetch("", 404);
+    await createGflanguagesSampleTextProvider({
+      storage: memoryStorage(),
+    }).getSampleText("yo-Latn-BJ", { fetchImpl: impl });
+
+    // The region file the data set really has for Yoruba, then the plain one.
+    expect(urls).toEqual([
+      `${BASE}/yo_Latn_BJ.textproto`,
+      `${BASE}/yo_Latn.textproto`,
+    ]);
+  });
+
+  it("reads an orthography variant the way the data set files it", async () => {
+    const { impl, urls } = gflanguagesFetch("", 404);
+    await createGflanguagesSampleTextProvider({
+      storage: memoryStorage(),
+    }).getSampleText("tw-Latn-akuapem", { fetchImpl: impl });
+
+    // The variant goes BEFORE the script, which is not the order BCP 47 wrote
+    // it in — `tw_akuapem_Latn` is the file's real name.
+    expect(urls).toEqual([
+      `${BASE}/tw_akuapem_Latn.textproto`,
+      `${BASE}/tw_Latn.textproto`,
+    ]);
+  });
+
+  it("takes a private-use subtag as the name of an orthography", async () => {
+    const { impl, urls } = gflanguagesFetch("", 404);
+    await createGflanguagesSampleTextProvider({
+      storage: memoryStorage(),
+    }).getSampleText("acr-Latn-x-cubulco", { fetchImpl: impl });
+
+    expect(urls).toEqual([
+      `${BASE}/acr_cubulco_Latn.textproto`,
+      `${BASE}/acr_Latn.textproto`,
+    ]);
+  });
+
+  it("falls back to the plain file when the qualified one isn't there", async () => {
+    const urls: string[] = [];
+    const impl = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      urls.push(url);
+      const found = url.endsWith("th_Thai.textproto");
+      return {
+        ok: found,
+        status: found ? 200 : 404,
+        statusText: found ? "OK" : "Not Found",
+        text: async () => (found ? thaiTextproto : ""),
+      } as Response;
+    }) as unknown as typeof fetch;
+
+    const sample = await createGflanguagesSampleTextProvider({
+      storage: memoryStorage(),
+    }).getSampleText("th-Thai-TH", { fetchImpl: impl });
+
+    expect(sample?.text).toContain("ไ");
+    expect(urls).toEqual([
+      `${BASE}/th_Thai_TH.textproto`,
+      `${BASE}/th_Thai.textproto`,
+    ]);
   });
 
   it("has nothing for a language the data set hasn't got, and keeps that", async () => {

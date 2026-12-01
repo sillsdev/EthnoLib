@@ -3,6 +3,7 @@ import {
   chooseSampleText,
   customSampleSurvivesLanguageChange,
   editedSampleText,
+  missingSampleTextPrompt,
   sampleTextSourceLabel,
 } from "./sampleText";
 
@@ -18,7 +19,6 @@ describe("chooseSampleText", () => {
       chooseSampleText({
         custom: "my own words",
         languageSample: GFLANGUAGES,
-        inventedText: "nonsense",
       })
     ).toEqual({ text: "my own words", source: "custom" });
   });
@@ -57,20 +57,16 @@ describe("chooseSampleText", () => {
     );
   });
 
-  it("falls back to the made-up text", () => {
-    expect(chooseSampleText({ inventedText: "ba da ka" })).toEqual({
-      text: "ba da ka",
-      source: "invented",
-    });
-  });
-
-  it("has nothing to show when every source is empty", () => {
+  it("invents nothing when there is no writing in the language", () => {
+    // Deliberately not "falls back to text made from the alphabet", which is
+    // what this used to do. Nonsense words read as a real passage to anyone who
+    // cannot read the language, so an empty box that says so is the honest
+    // answer and the pane draws the apology instead.
     expect(chooseSampleText({})).toBeUndefined();
     expect(
       chooseSampleText({
         custom: "",
         languageSample: { ...GFLANGUAGES, text: "\n \n" },
-        inventedText: "",
       })
     ).toBeUndefined();
   });
@@ -101,9 +97,6 @@ describe("sampleTextSourceLabel", () => {
     expect(sampleTextSourceLabel({ text: "x", source: "custom" })).toBe(
       "(Custom)"
     );
-    expect(sampleTextSourceLabel({ text: "x", source: "invented" })).toBe(
-      "(Lorem Ipsum style)"
-    );
   });
 
   it("names the data set real writing came from", () => {
@@ -112,6 +105,20 @@ describe("sampleTextSourceLabel", () => {
     expect(
       sampleTextSourceLabel(chooseSampleText({ languageSample: GFLANGUAGES })!)
     ).toBe("(Google Fonts language data)");
+  });
+});
+
+describe("missingSampleTextPrompt", () => {
+  it("apologises and asks, naming the language", () => {
+    const prompt = missingSampleTextPrompt("Iceve");
+    expect(prompt).toContain("sorry");
+    expect(prompt).toContain("Iceve");
+    expect(prompt).toContain("Type");
+  });
+
+  it("still apologises when the language has no name to give", () => {
+    expect(missingSampleTextPrompt()).toContain("this language");
+    expect(missingSampleTextPrompt("  ")).toContain("this language");
   });
 });
 

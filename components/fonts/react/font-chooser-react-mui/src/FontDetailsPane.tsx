@@ -37,7 +37,6 @@ import { DigitShapes } from "./DigitShapes";
 import { SampleTextSection } from "./SampleTextSection";
 import { SectionHeading } from "./SectionHeading";
 import { SourceInfo, sourceIconCss } from "./SourceInfo";
-import { generateExampleText } from "./exampleText";
 import { formatDownloadSize } from "./formatFileSize";
 import { DownloadNeededIcon, InfoCircleIcon } from "./icons";
 import { NO_LICENSE_PAGE, licenseMessage } from "./licenseMessage";
@@ -257,23 +256,11 @@ export const FontDetailsPane: React.FunctionComponent<FontDetailsPaneProps> = ({
   // alphabet would buy.
   const showsShapeHint = alphabetSet.size === 0;
 
-  // The figures go on the end of the made-up text, in running text rather than
-  // alone on a tile, since a digit shape picked below is a choice about the
-  // numbers in the user's books. They are not part of the pseudo-text itself: an
-  // alphabet is letters, and a generator that wrote digits into its nonsense words
-  // would be inventing a numeral system for the language.
-  const invented = useMemo(() => {
-    const nonsense = generateExampleText(alphabet);
-    return nonsense ? `${nonsense} ${DIGITS}` : undefined;
-  }, [alphabet]);
-
-  // The sample needs the font on the machine to draw with, and something to
-  // write: the user's own words, the host's sample text, or an alphabet to make
-  // one up out of.
-  const showsExample =
-    installed &&
-    !!fontData &&
-    (!!languageSample || !!customSampleText || !!invented);
+  // The sample needs the font on the machine to draw with; it does not need
+  // anything to write. With no passage for the language the box appears empty,
+  // apologises, and asks for a sentence — which is the one thing that turns an
+  // unjudgeable font into a judgeable one, and is worth asking for out loud.
+  const showsExample = installed && !!fontData;
   const vouchedFor = saysSupportsLanguage(font.supportsLanguage, missing);
   // A font with nothing to choose between says nothing at all: no headings, and
   // no line announcing the absence. Nor does a font we don't have yet: none of
@@ -475,7 +462,7 @@ export const FontDetailsPane: React.FunctionComponent<FontDetailsPaneProps> = ({
               <SampleTextSection
                 fontFamily={font.family}
                 languageSample={languageSample}
-                inventedText={invented}
+                languageName={languageName}
                 customText={customSampleText}
                 onCustomTextChange={onCustomSampleTextChange}
                 choices={choices}

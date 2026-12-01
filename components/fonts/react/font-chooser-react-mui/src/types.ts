@@ -70,6 +70,21 @@ export interface FontChooserScreenProps {
    */
   alphabetPending?: boolean;
   /**
+   * Where the alphabet the user types goes.
+   *
+   * Supplying this switches on the gate: with no alphabet known and none on the
+   * way, the chooser stops and asks for one instead of showing fonts. That is
+   * the honest order of events — nearly everything on this screen is an answer
+   * about *your* letters, and without them the list is every font we have, the
+   * coverage marks mean nothing, and the shape choices are for somebody else's
+   * language. Testing showed people take that screen at face value and choose
+   * from it, which is worse than being asked one question first.
+   *
+   * A host that has no way to accept an answer leaves this out, and the chooser
+   * goes on as before, saying what it can.
+   */
+  onAlphabetChange?: (alphabet: string) => void;
+  /**
    * The host's own font catalog: metadata for fonts that may also be installed,
    * plus entries (with `installed: false`) for fonts it can fetch. Merged with the
    * machine's installed fonts.
@@ -300,7 +315,8 @@ export interface FontChooserScreenProps {
    * language data over the network (`createGflanguagesSampleTextProvider` in
    * `@ethnolib/font-core`), which is the right default for a host with a
    * connection and useless to one without: a machine that has never been online
-   * has nothing to fall back on but text invented from the alphabet.
+   * has nothing to fall back on, and shows an empty sample box asking the user
+   * to type a sentence themselves.
    *
    * So a host that ships sample text with it — a bundled copy of the same data,
    * its own translations, whatever it has — supplies a provider here and the

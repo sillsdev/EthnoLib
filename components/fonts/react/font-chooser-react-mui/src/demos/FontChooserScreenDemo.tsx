@@ -40,10 +40,12 @@ import {
 } from "@ethnolib/font-core";
 import { createBundledSampleTextProvider } from "@ethnolib/font-core/bundled";
 import { FontChooserScreen } from "../FontChooserScreen";
+import { needsAlphabetFirst } from "../AlphabetGate";
 import type { NetworkAvailability } from "../types";
 import { LanguageChooserDemoDialog } from "./LanguageChooserDemoDialog";
 import { FeedbackButton } from "./FeedbackButton";
 import { reportLanguageTried } from "./collection";
+import { submitAlphabetClaim, tagHasScript } from "./langdata";
 import {
   useSuggestedFonts,
   type SuggestionTimings,
@@ -496,6 +498,37 @@ export const FontChooserScreenDemo: React.FunctionComponent = () => {
     OPENING_LANGUAGE.script
   );
   scriptRef.current = languageScript || undefined;
+  // Alphabets already claimed this tab, so re-submitting the gate with the
+  // same answer doesn't file the same claim twice. Per tab, like
+  // reportedLanguages: a later visit re-claiming is one more evidence row for
+  // the same value, which is what the database wants anyway.
+  const claimedAlphabets = useRef(new Set<string>());
+  const onAlphabetFromGate = useCallback(
+    (typed: string) => {
+      setAlphabet(typed);
+      // A claim is about a writing system, so the tag must carry a script.
+      // The chooser told us the script separately; put it into the tag, and
+      // when neither has one, keep the answer local rather than filing a
+      // claim about no writing system in particular.
+      const script = languageScript?.trim();
+      const tag = tagHasScript(languageTag)
+        ? languageTag
+        : script
+          ? `${languageTag}-${script[0].toUpperCase()}${script.slice(1).toLowerCase()}`
+          : undefined;
+      if (!tag) {
+        console.warn(
+          `[demo] not claiming alphabet for '${languageTag}': no script known`
+        );
+        return;
+      }
+      const claimKey = `${tag}\n${typed}`;
+      if (claimedAlphabets.current.has(claimKey)) return;
+      claimedAlphabets.current.add(claimKey);
+      submitAlphabetClaim(tag, typed, undefined, languageName || undefined);
+    },
+    [setAlphabet, languageTag, languageScript, languageName]
+  );
   const [choosingLanguage, setChoosingLanguage] = useState(false);
   const [font, setFont] = useRememberedString("fontChooserDemo.font");
   // The user's own version of the sample paragraph, kept the way a host app would
@@ -661,6 +694,10 @@ export const FontChooserScreenDemo: React.FunctionComponent = () => {
   // from "alphabet on its way".
   const alphabetPending = !!languageTag && !sldrChecked && !alphabet.trim();
 
+  // The chooser is about to ask for the alphabet rather than show fonts, so the
+  // demo's fake dialog drops its "Font Chooser" bar and shrinks to the question.
+  const gating = needsAlphabetFirst(alphabet, alphabetPending);
+
   // A font the SLDR names for the language is a recommendation from somebody who
   // knows it — the same claim the Language Font Finder makes for its fonts — so
   // it gets the same `supportsLanguage` mark. A font already marked by its own
@@ -799,45 +836,54 @@ export const FontChooserScreenDemo: React.FunctionComponent = () => {
               </Button>
             </div>
 
-            <Typography
-              variant="body2"
-              css={css`
-                margin-bottom: 4px;
-              `}
-            >
-              Alphabet
-              {/* Where the letters were filled in for the user, the quiet "i"
-                  answers, on hover or by a visit, where they came from. */}
-              {sldrAlphabet && (
-                <>
-                  {" "}
-                  <SourceInfo
-                    tooltip={`This alphabet comes from the SIL Locale Data Repository (SLDR) entry for ${languageTag}. Click to see the data.`}
-                    ariaLabel="Alphabet source: SIL Locale Data Repository"
-                    url={sldrPageUrl(languageTag)}
-                    size={13}
-                  />
-                </>
-              )}
-            </Typography>
-            <AlphabetField
-              value={alphabet}
-              onChange={setAlphabet}
-              fontFamily={font || undefined}
-              label={null}
-              placeholder={alphabetPending ? "Loading…" : undefined}
-            />
-            <Typography
-              variant="caption"
-              css={css`
-                display: block;
-                margin-bottom: 16px;
-                min-height: 1.4em;
-                color: ${theme.palette.text.secondary};
-              `}
-            >
-              {!sldrAlphabet && alphabetCaption()}
-            </Typography>
+            {/* Hidden while the chooser is asking for the alphabet: two fields
+                for one answer, one of them saying "type one" a few inches above
+                the card that is already asking, is a puzzle rather than a
+                control. It comes back the moment there is an alphabet to edit. */}
+            {!gating && (
+              <>
+                <Typography
+                  variant="body2"
+                  css={css`
+                    margin-bottom: 4px;
+                  `}
+                >
+                  Alphabet
+                  {/* Where the letters were filled in for the user, the quiet
+                      "i" answers, on hover or by a visit, where they came
+                      from. */}
+                  {sldrAlphabet && (
+                    <>
+                      {" "}
+                      <SourceInfo
+                        tooltip={`This alphabet comes from the SIL Locale Data Repository (SLDR) entry for ${languageTag}. Click to see the data.`}
+                        ariaLabel="Alphabet source: SIL Locale Data Repository"
+                        url={sldrPageUrl(languageTag)}
+                        size={13}
+                      />
+                    </>
+                  )}
+                </Typography>
+                <AlphabetField
+                  value={alphabet}
+                  onChange={setAlphabet}
+                  fontFamily={font || undefined}
+                  label={null}
+                  placeholder={alphabetPending ? "Loading…" : undefined}
+                />
+                <Typography
+                  variant="caption"
+                  css={css`
+                    display: block;
+                    margin-bottom: 16px;
+                    min-height: 1.4em;
+                    color: ${theme.palette.text.secondary};
+                  `}
+                >
+                  {!sldrAlphabet && alphabetCaption()}
+                </Typography>
+              </>
+            )}
 
             {warning && (
               <Typography
@@ -1127,8 +1173,8 @@ export const FontChooserScreenDemo: React.FunctionComponent = () => {
               position: relative;
               display: flex;
               flex-direction: column;
-              width: ${cardSize.width}px;
-              height: ${cardSize.height}px;
+              width: ${gating ? 560 : cardSize.width}px;
+              height: ${gating ? "auto" : `${cardSize.height}px`};
               max-width: 100%;
               margin: 0 auto;
               border-radius: 8px;
@@ -1146,8 +1192,12 @@ export const FontChooserScreenDemo: React.FunctionComponent = () => {
           >
             {/* A host app's dialog says what its dialog is for, and the chooser
                 deliberately doesn't repeat that inside itself, so the demo has
-                to supply one or the card reads as a pane with no head on it. */}
-            <div
+                to supply one or the card reads as a pane with no head on it.
+                Not while the alphabet is being asked for, though: a "Font
+                Chooser" bar over that question says the fonts are the thing
+                happening, and they are not yet. */}
+            {!gating && (
+              <div
               css={css`
                 flex: none;
                 padding: 10px 20px;
@@ -1170,12 +1220,19 @@ export const FontChooserScreenDemo: React.FunctionComponent = () => {
                 {languageName
                   ? `Font Chooser for ${languageName}`
                   : "Font Chooser"}
-              </Typography>
-            </div>
+                </Typography>
+              </div>
+            )}
 
             <FontChooserScreen
               alphabet={alphabet}
               alphabetPending={alphabetPending}
+              // Straight into the harness's own alphabet field, so the answer
+              // the gate collects is visibly the same value a developer can
+              // then edit in the sidebar. The gate only appears when our data
+              // had nothing for this language, so what it collects is exactly
+              // what the community database exists to gather.
+              onAlphabetChange={onAlphabetFromGate}
               fonts={offeredFonts}
               recentFonts={recentFonts}
               moreFonts={moreFonts}

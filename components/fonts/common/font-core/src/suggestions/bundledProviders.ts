@@ -21,7 +21,7 @@
 import type { FontLicenseCategory } from "../fontLicense";
 import type { FontInfo } from "../fontInfo";
 import { throwIfAborted } from "./abort";
-import { sampleTextFileId } from "./gflanguagesSampleText";
+import { sampleTextFileIds } from "./gflanguagesSampleText";
 import { candidateTags } from "./sldrTags";
 import type {
   AlphabetProvider,
@@ -233,6 +233,7 @@ export function createBundledSampleTextProvider(
 ): SampleTextProvider {
   const { data = SAMPLE_TEXTS, scriptFor } = config;
   const byFoldedId = lazily(() => foldedIndex(data.samples));
+  const byQualifiedSibling = lazily(() => qualifiedSiblings(data.samples));
 
   return {
     async getSampleText(
@@ -240,17 +241,26 @@ export function createBundledSampleTextProvider(
       options: SuggestOptions = {}
     ): Promise<SampleText | undefined> {
       throwIfAborted(options.signal);
-      // The same `{lang}_{Script}` the live provider would have fetched, worked
-      // out by the same function, so the two agree about what `sr` means.
-      const id = sampleTextFileId(languageTag, scriptFor);
-      if (!id) return undefined;
-      const text = lookUp(data.samples, byFoldedId, id);
-      if (!text) return undefined;
-      return {
-        text,
-        source: SAMPLE_TEXT_SOURCE_NAME,
-        sourceUrl: SAMPLE_TEXT_SOURCE_URL,
-      };
+      // The same ids the live provider would have fetched, in the same order and
+      // worked out by the same function, so the two agree about what `sr` means.
+      const ids = sampleTextFileIds(languageTag, scriptFor);
+      for (const id of ids) {
+        const text = lookUp(data.samples, byFoldedId, id);
+        if (text) return bundledSample(text);
+      }
+      // Nothing the tag itself names, but the snapshot may still hold a passage
+      // for this language and script under a qualifier the tag didn't ask for:
+      // `tw_akuapem_Latn` and `mam_Latn_MX` are the ONLY files those languages
+      // have, so a request for plain `tw` or `mam` would otherwise be told the
+      // language has no sample text while its passage sits in the file.
+      //
+      // Only the bundled provider can do this, and the asymmetry with the live
+      // one is deliberate rather than an oversight: this holds every key and can
+      // see the sibling, where the live provider would have to guess at names
+      // and spend a request on each guess. It costs the caller a passage in some
+      // orthography of their language instead of none.
+      const sibling = siblingFor(byQualifiedSibling, ids[ids.length - 1]);
+      return sibling ? bundledSample(sibling) : undefined;
     },
   };
 }
@@ -330,6 +340,47 @@ function toFontInfos(
     fonts.push(info);
   }
   return fonts;
+}
+
+/** A passage out of the snapshot, said to be the snapshot's. */
+function bundledSample(text: string): SampleText {
+  return {
+    text,
+    source: SAMPLE_TEXT_SOURCE_NAME,
+    sourceUrl: SAMPLE_TEXT_SOURCE_URL,
+  };
+}
+
+/**
+ * Every qualified passage, indexed by the plain `{lang}_{Script}` it belongs to:
+ * `tw_akuapem_Latn` and `mam_Latn_MX` both under their language and script.
+ *
+ * The qualifier can sit on either side of the script — the data set writes an
+ * orthography before it and a region after — so the script is looked for
+ * anywhere past the language rather than in a fixed position. Where a language
+ * has several qualified files, the first by key order wins: an arbitrary choice,
+ * but a stable one, which matters more here than which of them it lands on.
+ */
+function qualifiedSiblings(samples: Record<string, string>): Map<string, string> {
+  const index = new Map<string, string>();
+  for (const key of Object.keys(samples).sort()) {
+    const parts = key.split("_");
+    if (parts.length < 3) continue;
+    const script = parts.slice(1).find((part) => /^[A-Za-z]{4}$/.test(part));
+    if (!script) continue;
+    const plain = `${parts[0]}_${script}`.toLowerCase();
+    if (!index.has(plain)) index.set(plain, samples[key]);
+  }
+  return index;
+}
+
+/** The qualified sibling of a plain `{lang}_{Script}` id, if the snapshot has one. */
+function siblingFor(
+  bySibling: () => Map<string, string>,
+  plainId: string | undefined
+): string | undefined {
+  if (!plainId) return undefined;
+  return bySibling().get(plainId.toLowerCase());
 }
 
 /**

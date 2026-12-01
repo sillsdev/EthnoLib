@@ -95,6 +95,13 @@ const SAMPLE_TEXTS: BundledSampleTexts = {
     th_Thai: "ปฏิญญาสากล",
     sr_Cyrl: "Општа декларација",
     ffm_Latn: "Kuulal winndannde",
+    // Yoruba has both, the way the real data set does.
+    yo_Latn: "Gbogbo ènìyàn",
+    yo_Latn_BJ: "Gbogbo ènìyàn (BJ)",
+    // And these two have ONLY a qualified file, which is the shape that made
+    // Mam and Twi look like languages with no sample text at all.
+    mam_Latn_MX: "Kyaqiil winaq",
+    tw_akuapem_Latn: "Wɔawo adesamma",
   },
 };
 
@@ -124,6 +131,37 @@ describe("createBundledAlphabetProvider", () => {
   it("treats an entry with nothing usable in it as no entry", async () => {
     const provider = createBundledAlphabetProvider({ data: ALPHABETS });
     expect(await provider.getAlphabet("xx-YY")).toBe("x y");
+  });
+
+  it("prefers the region's passage when the tag names a region", async () => {
+    const provider = createBundledSampleTextProvider({ data: SAMPLE_TEXTS });
+    expect((await provider.getSampleText("yo-Latn-BJ"))?.text).toBe(
+      "Gbogbo ènìyàn (BJ)"
+    );
+    // And a tag naming no region still gets the language's plain passage.
+    expect((await provider.getSampleText("yo-Latn"))?.text).toBe(
+      "Gbogbo ènìyàn"
+    );
+  });
+
+  it("reads an orthography variant the way the data set files it", async () => {
+    const provider = createBundledSampleTextProvider({ data: SAMPLE_TEXTS });
+    // The variant goes before the script in the key, not after it as in the tag.
+    expect((await provider.getSampleText("tw-Latn-akuapem"))?.text).toBe(
+      "Wɔawo adesamma"
+    );
+  });
+
+  it("finds a qualified passage for a tag that asked for none", async () => {
+    // The bug this covers: these languages' ONLY files are qualified ones, so a
+    // plain tag used to be told there was no passage while it sat in the
+    // snapshot. Either side of the script counts — a region after, an
+    // orthography before.
+    const provider = createBundledSampleTextProvider({ data: SAMPLE_TEXTS });
+    expect((await provider.getSampleText("mam"))?.text).toBe("Kyaqiil winaq");
+    expect((await provider.getSampleText("tw-Latn"))?.text).toBe(
+      "Wɔawo adesamma"
+    );
   });
 
   it("has nothing for a language the snapshot never heard of", async () => {
@@ -251,6 +289,37 @@ describe("createBundledFontFeaturesProvider", () => {
     ]);
   });
 
+  it("prefers the region's passage when the tag names a region", async () => {
+    const provider = createBundledSampleTextProvider({ data: SAMPLE_TEXTS });
+    expect((await provider.getSampleText("yo-Latn-BJ"))?.text).toBe(
+      "Gbogbo ènìyàn (BJ)"
+    );
+    // And a tag naming no region still gets the language's plain passage.
+    expect((await provider.getSampleText("yo-Latn"))?.text).toBe(
+      "Gbogbo ènìyàn"
+    );
+  });
+
+  it("reads an orthography variant the way the data set files it", async () => {
+    const provider = createBundledSampleTextProvider({ data: SAMPLE_TEXTS });
+    // The variant goes before the script in the key, not after it as in the tag.
+    expect((await provider.getSampleText("tw-Latn-akuapem"))?.text).toBe(
+      "Wɔawo adesamma"
+    );
+  });
+
+  it("finds a qualified passage for a tag that asked for none", async () => {
+    // The bug this covers: these languages' ONLY files are qualified ones, so a
+    // plain tag used to be told there was no passage while it sat in the
+    // snapshot. Either side of the script counts — a region after, an
+    // orthography before.
+    const provider = createBundledSampleTextProvider({ data: SAMPLE_TEXTS });
+    expect((await provider.getSampleText("mam"))?.text).toBe("Kyaqiil winaq");
+    expect((await provider.getSampleText("tw-Latn"))?.text).toBe(
+      "Wɔawo adesamma"
+    );
+  });
+
   it("has nothing for a language the snapshot never heard of", async () => {
     const provider = createBundledFontFeaturesProvider({ data: FONT_FEATURES });
     expect(await provider.getFontFeatureDefaults("qqq")).toEqual([]);
@@ -290,6 +359,37 @@ describe("createBundledSampleTextProvider", () => {
     );
     expect((await provider.getSampleText("ffm"))?.text).toBe(
       "Kuulal winndannde"
+    );
+  });
+
+  it("prefers the region's passage when the tag names a region", async () => {
+    const provider = createBundledSampleTextProvider({ data: SAMPLE_TEXTS });
+    expect((await provider.getSampleText("yo-Latn-BJ"))?.text).toBe(
+      "Gbogbo ènìyàn (BJ)"
+    );
+    // And a tag naming no region still gets the language's plain passage.
+    expect((await provider.getSampleText("yo-Latn"))?.text).toBe(
+      "Gbogbo ènìyàn"
+    );
+  });
+
+  it("reads an orthography variant the way the data set files it", async () => {
+    const provider = createBundledSampleTextProvider({ data: SAMPLE_TEXTS });
+    // The variant goes before the script in the key, not after it as in the tag.
+    expect((await provider.getSampleText("tw-Latn-akuapem"))?.text).toBe(
+      "Wɔawo adesamma"
+    );
+  });
+
+  it("finds a qualified passage for a tag that asked for none", async () => {
+    // The bug this covers: these languages' ONLY files are qualified ones, so a
+    // plain tag used to be told there was no passage while it sat in the
+    // snapshot. Either side of the script counts — a region after, an
+    // orthography before.
+    const provider = createBundledSampleTextProvider({ data: SAMPLE_TEXTS });
+    expect((await provider.getSampleText("mam"))?.text).toBe("Kyaqiil winaq");
+    expect((await provider.getSampleText("tw-Latn"))?.text).toBe(
+      "Wɔawo adesamma"
     );
   });
 
