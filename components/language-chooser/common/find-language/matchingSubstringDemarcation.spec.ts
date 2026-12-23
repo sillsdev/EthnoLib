@@ -6,9 +6,11 @@ import {
   START_OF_MATCH_MARKER,
   stripDemarcation,
   TEMPORARY_SEPARATOR,
+  indicesOf,
 } from "./matchingSubstringDemarcation";
 import { ILanguage, LanguageType } from "./findLanguageInterfaces";
 import { cloneDeep } from "lodash";
+import { createTestLanguageEntry } from "./testUtils";
 
 function expectOnlySpecifiedDemarcation(
   demarcatedFieldName: string,
@@ -376,5 +378,25 @@ describe("deep strip demarcation from different types of data", () => {
     const originalResults = cloneDeep(uzbekLanguage);
     deepStripDemarcation(originalResults);
     expect(originalResults).toEqual(uzbekLanguage);
+  });
+});
+
+describe("Empty search string", () => {
+  it("indicesOf should return no matches for an empty needle", () => {
+    expect(indicesOf("", "English")).toEqual([]);
+    expect(indicesOf("", "")).toEqual([]);
+    expect(indicesOf("ngl", "English")).toEqual([1]);
+  });
+
+  it("should leave results unchanged for an empty search string", () => {
+    const results = [
+      createTestLanguageEntry({
+        exonym: "English",
+        autonym: "English",
+        iso639_3_code: "eng",
+        names: ["English"],
+      }),
+    ];
+    expect(demarcateResults(results, "")).toEqual(results);
   });
 });

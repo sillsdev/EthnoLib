@@ -5,8 +5,16 @@ import { ILanguage } from "./findLanguageInterfaces";
 export const START_OF_MATCH_MARKER = "[";
 export const END_OF_MATCH_MARKER = "]";
 
-function indicesOf(searchString: string, stringToSearch: string): number[] {
+export function indicesOf(
+  searchString: string,
+  stringToSearch: string
+): number[] {
   const indices = [] as number[];
+  if (!searchString) {
+    // An empty needle would match at every position, so the loop below would
+    // never advance; report no matches instead.
+    return indices;
+  }
   let index = 0;
   while (index < stringToSearch.length) {
     index = stringToSearch
