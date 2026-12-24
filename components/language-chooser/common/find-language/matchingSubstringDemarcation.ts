@@ -5,7 +5,7 @@ import { ILanguage } from "./findLanguageInterfaces";
 export const START_OF_MATCH_MARKER = "[";
 export const END_OF_MATCH_MARKER = "]";
 
-export function indicesOf(
+function indicesOf(
   searchString: string,
   stringToSearch: string
 ): number[] {

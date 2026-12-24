@@ -330,3 +330,18 @@ describe("Anomalous special case handling", () => {
     ).toBe(false);
   });
 });
+
+describe("empty search string", () => {
+  it("should handle an empty search string in defaultSearchResultModifier", () => {
+    const results = [
+      createTestLanguageEntry({
+        exonym: "Deutsch",
+        autonym: "Deutsch",
+        iso639_3_code: "deu",
+        names: ["Deutsch"],
+      }),
+    ];
+
+    expect(defaultSearchResultModifier(results, "")).toEqual(results);
+  });
+});
